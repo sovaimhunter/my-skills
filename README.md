@@ -48,7 +48,7 @@ flowchart LR
 
 ### 它也会出错
 
-第一次用它做完一个贴吧问答 bot，报告写着「全过」，上线后却接连出错：测试用的假数据是照着代码编的，代码猜错了接口，测试也跟着猜错。
+我用 v1 做过一个贴吧问答 bot，报告写着「全过」，上线后却接连出错：测试用的假数据是照着代码编的，代码猜错了接口，测试也跟着猜错。
 
 所以 v2 加了 `acceptance.md`：先取真实样本再写代码，没在真实环境里见过的只能写「没验证」。完整经过在 [#1](https://github.com/sovaimhunter/my-skills/issues/1) 和 [#2](https://github.com/sovaimhunter/my-skills/pull/2)。
 
