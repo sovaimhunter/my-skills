@@ -11,6 +11,8 @@ disable-model-invocation: true
 
 下面用到的 skill 都是手动触发的，Skill 工具调不动：直接 Read `~/.claude/skills/<name>/SKILL.md` 并照做。
 
+开始前 Read 本目录的 `acceptance.md`：外部接口怎么取真实样本，验收的「过 / 没过 / 没验证」怎么分。后面每一步都按它来。
+
 ## 权限边界
 
 用户输入 /vibe-bot 即授权在当前仓库做这些事：
@@ -43,6 +45,11 @@ Read `grilling`，按它一条一条追问用户。下面每条都满足才停�
 - 改哪些模块、哪些不做，已经说清。
 - 没有还悬着的产品或偏好决定。
 
+需求要碰外部接口的，写 spec 之前先按 `acceptance.md` 取真实样本：
+- 只发只读请求。写操作（发帖、发消息）和花钱的调用，用户同意了才做。
+- 取到的样本提交到 `bot/<slug>`，worker 的假数据都从这里来。
+- 没取到的列给用户，问能不能帮忙造一条（比如自己去 @ 一次）。造不出来也可以继续，但要写进 spec 的 Testing Decisions：缺哪种样本、哪些验收标准因此只能是「没验证」。
+
 然后 Read `to-spec` 照做：
 - 如果仓库没有 `docs/agents/` 下的 tracker 配置，先 Read `setup-matt-pocock-skills`，issue tracker 选 GitHub，生成的文件提交到 `bot/<slug>`。
 - spec 发成一个 GitHub Issue，记为 #S。
@@ -50,6 +57,8 @@ Read `grilling`，按它一条一条追问用户。下面每条都满足才停�
 ## 2. 拆任务并发 Issue
 
 Read `to-tickets` 照做：
+- 验收标准不收“什么都没发生也能过”的写法，比如“读一次成功，条数可以为 0”。
+- 已经知道只能是「没验证」的标准，在后面注明，并写上用户怎么测。
 - 先把拆分列给用户看，用户批准后才发。
 - 每个任务发成 #S 的子 Issue，写明 Blocked by，打 `ready-for-agent`。
 - 记下任务表：Issue 编号、标题、被哪些编号挡着。
@@ -78,12 +87,12 @@ Read `to-tickets` 照做：
 被唤醒时，按消息类型处理：
 
 - **worker 提问：** 答案能从 spec 或 ticket 推出来，就直接 `reply`。涉及产品或偏好决定，先问用户再 reply。
-- **worker_done 且验证通过：**
-  1. 读报告和证据。
+- **worker_done，没有「没过」的：**
+  1. 读报告和证据。按 `acceptance.md` 核对每条「过」：证据里看得到真实结果才算，否则改成「没验证」。只剩「没验证」可以继续往下走，记进「没验证」清单。
   2. 在 `bot/<slug>` 上 `git merge --no-ff <worker 分支>`。冲突就 `git merge --abort`，停下报告用户。
-  3. 在 Issue 下评论证据摘要，去掉 `in-progress`。
+  3. 在 Issue 下评论证据摘要和「没验证」的条目，去掉 `in-progress`。
   4. 启动新变成 ready 的 Task。必须先合并再启动下游：下游从 `bot/<slug>` 切出，这样才带着上游代码。
-- **worker_done 但验证没过：** 用 `send --to dispatch:<id>` 把失败证据发回去让它修，最多 2 次。还不行：
+- **worker_done 但有「没过」的：** 用 `send --to dispatch:<id>` 把失败证据发回去让它修，最多 2 次。还不行：
   - 这个 Task 记为受阻，在 Issue 评论原因；
   - 依赖它的 Task 不启动，其他照常推进。
 - **escalation：** 按指南处理。沉默或超时不能当成 worker 已经退出。
@@ -109,6 +118,7 @@ Read `to-tickets` 照做：
 
    correct 可能改了代码，所以这一遍必须在 correct 之后重跑，不能拿 worker 的旧证据顶替。
 4. **没过的：** 修掉，或在报告里照实列出。不准为了通过把验证改弱。
+5. **没验证的：** 这一步能在真接口上补验的就补（写操作仍要用户同意），剩下的带进交付报告。
 
 ## 6. 交付
 
@@ -117,10 +127,12 @@ Read `to-tickets` 照做：
    - `gh pr create --base <默认分支> --head bot/<slug> --body-file <文件>`。
 2. PR 描述写：
    - 需求目标；
+   - 用的是哪个版本的 vibe-bot：`git -C ~/.claude/skills/vibe-bot describe --tags --match 'vibe-bot-v*' --always --dirty`；
    - 每个任务的结果和证据位置；
    - correct 改了什么；
-   - 最终验证结果和没过的项。
+   - 最终验证结果：几条过、几条没过、几条没验证；
+   - 「没验证」单独一节，每条写明原因、用户怎么测、看到什么算过。
 
-   完成的任务写 `Closes #N`，spec 写 `Refs #S`。
-3. 不合并。给用户 PR 链接，并按任务列出：结果、证据、遗留问题。
+   全部验收标准都「过」的任务写 `Closes #N`；还有「没过」或「没验证」的写 `Refs #N`，Issue 留着，等用户测过再关。spec 写 `Refs #S`。
+3. 不合并。给用户 PR 链接，先说「没验证」的有哪些、要用户做什么，再按任务列出：结果、证据、遗留问题。
 4. 按指南释放还开着的 worker 工作区。用户说要留着看的除外。
